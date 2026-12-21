@@ -227,11 +227,14 @@
       <form id="ctForm" class="ctaForm" novalidate>
         <input class="fI" id="fEmail" type="email" autocomplete="email" placeholder="Your email (optional)" aria-label="Your email, optional">
         <input class="fI" id="fWhat" type="text" placeholder="What do you want printed?" aria-label="What do you want printed?">
+        <button class="btn ghost mag" type="button" id="fAttach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg> Attach a file</button>
+        <input type="file" id="fFile" accept=".stl,.obj,.3mf,.step,.stp,.pdf,image/*" hidden>
         <button class="btn acc mag" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.2-4A8.5 8.5 0 1 1 8.300 19z"/></svg> Send on WhatsApp</button>
         <a class="btn ghost mag" href="https://www.instagram.com/fonoidz" target="_blank" rel="noopener" id="igLink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17 7h.01"/></svg> Instagram</a>
       </form>
+      <div class="fAtt" id="fAtt" hidden></div>
       <div class="fErr" id="fErr" role="alert"></div>
-      <p class="note" id="ctaNote">Your requirement opens as a WhatsApp message to us. Attach your STL or a photo there.</p>
+      <p class="note" id="ctaNote">Your requirement opens as a WhatsApp message to us. Attach an STL, a photo or a PDF up to 10 MB and we help you send it in the same chat.</p>
       <div class="sent" id="sent" aria-live="polite"><div class="sBar"><i></i></div><h3 id="sentH"></h3><p id="sentTxt"></p><a class="sentGo" id="sentGo" target="_blank" rel="noopener"></a></div>
     </div>
   </div>

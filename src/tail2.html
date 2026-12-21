@@ -82,7 +82,7 @@ const VD=[["Prints clean","Nothing to change before it goes on the bed."],["Prin
 /* the analysed part, written out as a WhatsApp message */
 function priceLink(f,sz){
   const m=['Hi FONOIDZ, please check the price for this part.','','File: '+(FILE?FILE.name:'my part'),'Size: '+sz.join(' × ')+' mm','Volume: '+(S.vol/1000).toFixed(1)+' cm³',
-    'Material: '+CFG.mats.map(k=>MAT[k].n).join(' / '),'Layer: '+CFG.layer.toFixed(2)+' mm, infill: '+CFG.infill+'%','Estimate on the website: '+money(f.cost)].concat(FILE&&FILE.file?['','I am sending the STL file in this chat.']:[]);
+    'Material: '+CFG.mats.map(k=>MAT[k].n).join(' / '),'Layer: '+CFG.layer.toFixed(2)+' mm, infill: '+CFG.infill+'%','Estimate on the website: '+money(f.cost)].concat(FILE&&FILE.file?['',FILE.file.size>MAX_SEND?'I will attach the STL file in this chat.':'I am sending the STL file in this chat.']:[]);
   return 'https://wa.me/918150982619?text='+encodeURIComponent(m.join('\n'));}
 function report(anim){
   if(!S){rep.innerHTML=`<div class="card idle rv in"><div class="cHead"><h3>What comes back</h3></div><ul>
@@ -111,6 +111,7 @@ function load(M,name,bytes,file){
   report(true);const f=feas(S,CFG.mats[0],CFG);
   const job={P:M.P,c:MAT[CFG.mats[0]].c,fits:f.fitsRot,layers:f.layers};
   window.FZV?window.FZV.show(job):(window.FZ_PEND=job);
+  if(file)setAtt(file);
   const w=$('#fWhat');if(!w.value)w.value='Quote for '+name+' ('+CFG.mats.map(k=>MAT[k].n).join(' / ')+', '+CFG.layer+' mm layers, '+CFG.infill+'% infill): ';
 }
 function fail(msg){rep.innerHTML=`<div class="card repIn"><div class="verdict l2"><span class="vd"></span><div><b>Could not read it</b><span>${esc(msg)}</span></div></div></div>`;}
@@ -130,23 +131,26 @@ $('#bWire').onclick=e=>{const on=!e.currentTarget.classList.contains('on');e.cur
    A WhatsApp link can only carry text, so the file goes through the phone's own share menu where the browser allows it. */
 const ckD=document.createElement('dialog');ckD.className='ckD';ckD.setAttribute('aria-labelledby','ckT');document.body.append(ckD);
 const canSend=f=>{try{return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[f]}));}catch(e){return false;}};
-function openCk(href){
-  const f=FILE.file,touch=matchMedia('(pointer:coarse)').matches,can=touch&&canSend(f);
-  ckD.innerHTML=`<button class="ckX" type="button" aria-label="Close">×</button><h3 id="ckT">Send your part to FONOIDZ</h3><span class="ckF">${esc(f.name)}</span>
-   <ol><li><b>1. Send the details</b><p>Opens our WhatsApp chat with the size, material and settings typed in. Press send there.</p>
+function openCk(href,f,title){
+  const touch=matchMedia('(pointer:coarse)').matches,big=f.size>MAX_SEND,can=!big&&canSend(f),
+    manual=touch?'In the same chat, tap the paperclip, choose Document and pick this file.':'Drag this file from your computer into the same chat, or use the attach button there.';
+  const step2=big?`<p>This file is ${fmtB(f.size)}. Files over 10 MB can’t be sent from our website. If you’d like to send it, attach it yourself in the WhatsApp chat. ${manual}</p>`
+    :can?`<p>Come back here and tap below. Choose WhatsApp, then the FONOIDZ chat, which is now at the top of your list.</p><button class="btn" id="ckFile" type="button">Send this file</button><p class="ckAlt">WhatsApp not in the list? ${manual}</p>`
+    :`<p>This browser can’t hand the file to WhatsApp. ${manual}</p>`;
+  ckD.innerHTML=`<button class="ckX" type="button" aria-label="Close">×</button><h3 id="ckT">${esc(title||'Send your part to FONOIDZ')}</h3><span class="ckF">${esc(f.name)} · ${fmtB(f.size)}</span>
+   <ol><li><b>1. Send the details</b><p>Opens our WhatsApp chat with your details typed in. Press send there.</p>
      <a class="btn" id="ckMsg" href="${esc(href)}" target="_blank" rel="noopener">Open WhatsApp</a></li>
-   <li><b>2. Send the file</b>${can?`<p>Come back here and tap below. Choose WhatsApp, then the FONOIDZ chat, which is now at the top of your list.</p><button class="btn" id="ckFile" type="button">Send this file</button>`
-     :`<p>${touch?'In the same chat, tap the paperclip, choose Document and pick this file.':'Drag this file from your computer into the same chat, or use the attach button there.'}</p>`}</li></ol>`;
+   <li><b>2. Send the file</b>${step2}</li></ol>`;
   ckD.querySelector('.ckX').onclick=()=>ckD.close();
   ckD.querySelector('#ckMsg').onclick=e=>e.currentTarget.closest('li').classList.add('ok');
   const b=ckD.querySelector('#ckFile');
   if(b)b.onclick=()=>navigator.share({files:[f]}).then(()=>b.closest('li').classList.add('ok'),e=>{
-    if(e&&e.name==='AbortError')return;b.previousElementSibling.textContent='This phone would not share the file from here. In the WhatsApp chat, tap the paperclip, choose Document and pick this file.';b.remove();});
+    if(e&&e.name==='AbortError')return;const li=b.closest('li');li.querySelector('.ckAlt')?.remove();b.previousElementSibling.textContent='This device would not share the file from here. '+manual;b.remove();});
   ckD.showModal();lenis&&lenis.stop();
 }
 ckD.addEventListener('close',()=>{lenis&&lenis.start();});
 ckD.addEventListener('click',e=>{if(e.target===ckD){const r=ckD.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)ckD.close();}});
-rep.addEventListener('click',e=>{const a=e.target.closest('#ckPrice');if(!a||!FILE||!FILE.file||!ckD.showModal)return;e.preventDefault();openCk(a.href);});
+rep.addEventListener('click',e=>{const a=e.target.closest('#ckPrice');if(!a||!FILE||!FILE.file||!ckD.showModal)return;e.preventDefault();openCk(a.href,FILE.file);});
 chips();report();
 }
 </script>

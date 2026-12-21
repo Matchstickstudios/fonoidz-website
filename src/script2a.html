@@ -227,6 +227,12 @@ h2 .w>span{transition-duration:1.15s;transition-timing-function:cubic-bezier(.22
 .fI:focus{box-shadow:inset 0 0 0 1.5px var(--a1),0 0 0 4px rgba(253,221,84,.14)}
 .fI.bad{box-shadow:inset 0 0 0 1.5px var(--bad)}
 .ctaBox .fErr{text-align:center}
+.fAtt{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;max-width:560px;margin:14px auto 0;font-size:14px}
+.fAtt[hidden]{display:none}
+.fAtt .aF{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 6px 0 16px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line);background:var(--bg2);font:500 12.5px var(--mono);overflow-wrap:anywhere}
+.fAtt .aX{width:32px;height:32px;flex:none;border:0;border-radius:50%;background:rgba(255,255,255,.07);color:inherit;font-size:17px;line-height:1;cursor:pointer}
+.fAtt .aBig{flex-basis:100%;margin:0;color:var(--a1);font-size:13.5px;line-height:1.5;text-align:center}
+.ckD li p.ckAlt{margin:10px 0 0;font-size:13px;opacity:.7}
 #ctaNote{font:500 10.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;margin-top:10px}
 .ctaBox .sent{max-width:520px;margin:20px auto 0}
 @media (max-width:1100px){.doG{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -816,16 +822,31 @@ $$('.need').forEach(b=>b.onclick=()=>{const i=+b.dataset.n;setNeed(i,!picked.has
 $('#nAll').onclick=()=>NEEDS.forEach((_,i)=>setNeed(i,true));$('#nNone').onclick=()=>NEEDS.forEach((_,i)=>setNeed(i,false));
 /* the requirement goes to FONOIDZ as a ready-written WhatsApp message */
 const WA_NUMBER='918150982619';
+/* an attached file: WhatsApp links carry text only, so the file is handed over through the device's share menu.
+   Files over 10 MB are not sent from the site; the visitor can attach them in WhatsApp themselves. */
+const MAX_SEND=10*1048576;
+const fmtB=b=>b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+let ATT=null;
+function setAtt(f){
+  ATT=f||null;const box=$('#fAtt');
+  if(!ATT){box.hidden=true;box.innerHTML='';return;}
+  box.innerHTML=`<span class="aF">${esc(ATT.name)} · ${fmtB(ATT.size)}<button type="button" class="aX" aria-label="Remove the attached file">×</button></span>`+
+    (ATT.size>MAX_SEND?`<p class="aBig">This file is over 10 MB, so it can’t be sent from our website. If you’d like to send it, attach it yourself in the WhatsApp chat.</p>`:'');
+  box.hidden=false;box.querySelector('.aX').onclick=()=>setAtt(null);
+}
+$('#fAttach').onclick=()=>$('#fFile').click();
+$('#fFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f){setAtt(f);$('#fErr').textContent='';}};
 function brief(){
-  const em=$('#fEmail'),v=em.value.trim(),what=$('#fWhat').value.trim(),okMail=!v||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v),some=picked.size||what;
+  const em=$('#fEmail'),v=em.value.trim(),what=$('#fWhat').value.trim(),okMail=!v||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v),some=picked.size||what||ATT;
   em.classList.toggle('bad',!okMail);
-  $('#fErr').textContent=!some?'Tick what you need, or describe it in a line.':!okMail?'That email address does not look right. Fix it, or leave it empty.':'';
+  $('#fErr').textContent=!some?'Tick what you need, describe it in a line, or attach a file.':!okMail?'That email address does not look right. Fix it, or leave it empty.':'';
   if(!some){$('#fWhat').focus();return null;}
   if(!okMail){em.focus();return null;}
   const l=['Hi FONOIDZ, I have a requirement.'];
   if(picked.size)l.push('','What I need:',...[...picked].sort((a,b)=>a-b).map(i=>'- '+NEEDS[i]));
   if(what)l.push('','Details: '+what);
   if(v)l.push('','My email: '+v);
+  if(ATT)l.push('','File: '+ATT.name+' ('+fmtB(ATT.size)+')',ATT.size>MAX_SEND?'I will attach the file in this chat.':'I am sending the file in this chat.');
   return l.join('\n');
 }
 function handOff(title,text,url,label){
@@ -836,6 +857,7 @@ function handOff(title,text,url,label){
 $('#ctForm').addEventListener('submit',e=>{
   e.preventDefault();const m=brief();if(!m)return;
   const url='https://wa.me/'+WA_NUMBER+'?text='+encodeURIComponent(m);
+  if(ATT&&typeof openCk==='function'&&HTMLDialogElement.prototype.showModal){openCk(url,ATT,'Send your requirement to FONOIDZ');return;}
   window.open(url,'_blank','noopener');
   handOff('Press send in WhatsApp','Your requirement is written out in a chat with FONOIDZ. It reaches us once you press send there. Attach your STL or a photo in the same chat.',url,'WhatsApp did not open? Tap here');
 });
