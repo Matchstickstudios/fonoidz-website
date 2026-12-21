@@ -1,0 +1,5 @@
+<script>
+/* on phones the floating button steps aside while the contact form, which has its own WhatsApp button, is on screen */
+(()=>{const w=document.getElementById('waF'),c=document.querySelector('#contact .ctaBox');if(!w||!c||!window.IntersectionObserver)return;
+new IntersectionObserver(e=>w.classList.toggle('off',e[e.length-1].isIntersecting),{rootMargin:'-45% 0px -10% 0px'}).observe(c);})();
+</script>

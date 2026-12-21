@@ -1,0 +1,265 @@
+<body class="busy">
+<!--DEFS-->
+<div class="loader" id="loader" aria-hidden="true">
+  <div class="ldBox">
+<!--ANIM-->
+    <div class="ldMeta mono"><span>Nozzle <b id="ldT">025°C</b> / 215°C</span><span id="ldN">Layer 000 / 240</span></div>
+  </div>
+</div>
+
+<div id="glow" aria-hidden="true"></div>
+<div id="job" aria-hidden="true"></div>
+
+<div class="gcode" id="gcode" aria-hidden="true"><span>G1</span><span>X <b id="gx">000.0</b></span><span>Y <b id="gy">000.0</b></span><span>Z <b id="gz">000.00</b></span></div>
+
+<header class="nav" id="nav">
+  <div class="wrap"><div class="navIn">
+    <a class="brand" href="#top" aria-label="FONOIDZ, back to top"><svg class="logo" viewBox="230 580 6970 2180"><use href="#fzArt" width="7423" height="3387"/></svg></a>
+    <nav class="links" id="links" aria-label="Sections"></nav>
+    <a class="btn mag" href="https://wa.me/918150982619?text=Hi%20FONOIDZ%2C%20I%20have%20an%20enquiry%20about%203D%20printing." target="_blank" rel="noopener">Enquiry <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.2-4A8.5 8.5 0 1 1 8.300 19z"/></svg></a>
+    <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h16M4 16h16"/></svg></button>
+  </div></div>
+</header>
+<div class="sheet" id="sheet" aria-hidden="true">
+  <button class="sheetX" id="sheetX" aria-label="Close menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <nav id="sheetNav" aria-label="Sections"></nav>
+  <a class="btn acc" href="https://wa.me/918150982619?text=Hi%20FONOIDZ%2C%20I%20have%20an%20enquiry%20about%203D%20printing." target="_blank" rel="noopener">Enquiry <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.2-4A8.5 8.5 0 1 1 8.300 19z"/></svg></a>
+</div>
+
+<main>
+<!-- HERO -->
+<section class="hero" id="top">
+  <div class="wrap heroG">
+    <p class="status"><span class="pill"><i></i>Printers running · accepting files</span><span class="pill">STL · OBJ · STEP</span></p>
+    <h1 class="hH disp" id="hH" aria-label="Driven by innovation. Built with precision.">
+      <span class="ln"><span>Driven by innovation.</span></span>
+      <span class="ln thin"><span>Built with precision.</span></span>
+    </h1>
+    <div class="hCopy">
+      <p class="lede">We are a forward-thinking 3D printing and product innovation company dedicated to transforming concepts into high-quality, tangible products. From design to final production we combine creativity, precision engineering and advanced manufacturing to deliver results that stand out.</p>
+      <div class="acts">
+        <a class="btn mag" href="#analyse">Drop your STL <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></a>
+        <a class="btn ghost mag" href="#process">See how it works</a>
+      </div>
+    </div>
+    <div class="hStage" id="hStage">
+      <div class="tiltW" id="tiltW">
+        <span class="halo"></span>
+        <svg class="ringT" viewBox="0 0 500 500" aria-hidden="true"><defs><path id="ringP" d="M250 250m-232 0a232 232 0 1 1 464 0a232 232 0 1 1-464 0"/></defs>
+          <text><textPath href="#ringP" textLength="1440"><tspan class="hl">FONOIDZ</tspan> · printed in layers · PLA · PETG · ABS · TPU · resin · <tspan class="hl">0.20 mm</tspan> · design to final production · </textPath></text></svg>
+        <div class="orbit" id="orbit" tabindex="0" role="slider" aria-label="Printed mask, drag or use arrow keys to turn" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" data-cur="Drag">
+          <div class="oHint">Drag to turn it</div>
+        </div>
+      </div>
+      <div class="oBar"><div class="oTrack" id="oTrack"><span class="oKnob" id="oKnob"></span></div>
+        <div class="oTop"><span>Printed mask · 360°</span><span><b id="oDeg">000°</b> <span id="oView">Front</span></span></div></div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+</section>
+
+<div class="tick" aria-hidden="true"><div class="tickRow" id="tickRow"></div></div>
+
+<!-- TEST PRINT -->
+<section class="sec" id="testprint">
+  <div class="wrap">
+    <div class="sHead">
+      <div><p class="kick">Test print</p><h2 class="disp split in">Type a word. Watch it print.</h2></div>
+      <p class="lede">A small taste of the real thing: every layer is laid down accurately, one pass at a time, from the plate up.</p>
+    </div>
+    <div class="tp">
+      <form class="tpTop" id="tpForm"><input id="tpIn" maxlength="10" value="FONOIDZ" aria-label="Word to print" autocomplete="off" spellcheck="false"><button class="btn" type="submit">Print it <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+      <div class="tpC" id="tpC">
+        <canvas id="tp3" aria-label="3D printer printing your word; drag to orbit"></canvas>
+        <div class="tpScr" aria-hidden="true">
+          <div class="tpScrH mono"><span>FONOIDZ · X1</span><i class="tpDot"></i></div>
+          <dl class="mono"><div><dt>Nozzle</dt><dd id="tpNz">25°C</dd></div><div><dt>Bed</dt><dd id="tpBd">25°C</dd></div><div><dt>Layer</dt><dd id="tpLy">00 / 00</dd></div><div><dt>Left</dt><dd id="tpTm">—</dd></div></dl>
+          <div class="tpPg"><i id="tpPg"></i></div>
+        </div>
+        <div class="tpFil" role="group" aria-label="Filament colour"><span class="mono">Filament</span>
+          <button class="on" data-c="#E2BC40" style="--c:#E2BC40" aria-label="Silk gold"></button><button data-c="#1a1a1e" style="--c:#2a2a30" aria-label="Matte black"></button><button data-c="#EDE8DC" style="--c:#EDE8DC" aria-label="Pearl white"></button><button data-c="#B8612F" style="--c:#B8612F" aria-label="Copper"></button></div>
+        <span class="tpS" id="tpS">Bed heated · ready</span>
+        <span class="tpDrag mono" aria-hidden="true">Drag to orbit · scroll stays on the page</span>
+      </div>
+    </div>
+    <div class="rv" style="margin-top:34px"><a class="btn acc mag" href="#analyse">Now try it with your own file <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+  </div>
+</section>
+
+<!-- ANALYSER -->
+<section class="sec dark" id="analyse">
+  <div class="wrap">
+    <div class="sHead">
+      <div><p class="kick">Can we print it?</p><h2 class="disp split">Drop the file. Get the answer.</h2></div>
+      <p class="lede rv">Drag an STL onto the plate and we read the geometry on the spot — size, volume, wall thickness, overhangs and whether the mesh is watertight — then tell you if it prints, what it weighs and roughly how long it takes. Your file is read in this browser and never uploaded anywhere.</p>
+    </div>
+    <div class="anG">
+      <div class="drop rv" id="drop" data-cur="Drop">
+        <canvas id="anCv" aria-label="3D view of your model; drag to orbit"></canvas>
+        <div class="dEmpty" id="dEmpty">
+          <span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
+          <p>Drop an <b>.stl</b> here, or pick one from your machine. Binary and ASCII both work.</p>
+          <div class="dBtns"><button class="btn" id="pick">Choose a file</button><button class="btn ghost" id="demo">Try our sample part</button></div>
+        </div>
+        <div class="dBar" id="dBar">
+          <span class="mono" id="dName">—</span>
+          <span class="seg"><button id="bSpin" class="on">Spin</button><button id="bWire">Wireframe</button><button id="bSwap">Swap file</button></span>
+        </div>
+        <span class="dPrint" id="dPrint">Printing layer 0</span>
+        <span class="dFit" id="dFit"></span>
+        <input type="file" id="stlIn" accept=".stl" hidden>
+      </div>
+      <div class="panel">
+        <div class="card rv">
+          <div class="cHead"><h3>Material <span style="color:var(--mut);font-weight:400">· tick any to compare</span></h3>
+            <span class="cAct"><button id="mAll">Compare all</button><button id="mOne">Just one</button></span></div>
+          <div class="chips" id="matChips"></div>
+          <div class="row2"><span>Layer</span><div class="chips" id="layChips"></div><span></span></div>
+          <div class="row2"><span>Infill</span><input id="infill" type="range" min="10" max="100" step="5" value="20" aria-label="Infill percentage"><span class="mono" id="infV" style="color:var(--fg)">20%</span></div>
+          <p class="note">Quoted against a 256 × 256 × 300 mm bed. Costs are indicative; the studio confirms every quote.</p>
+        </div>
+        <div id="report"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRODUCTS -->
+<section class="sec" id="products">
+  <div class="wrap">
+    <div class="sHead">
+      <div><p class="kick">Featured products</p><h2 class="disp split">Off the plate, onto a desk.</h2></div>
+      <p class="lede rv">Pieces we print on repeat — everyday objects, desk gear and display work. Any of them can be made in your colour, your size, or with your name on it.</p>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="tt" id="tt">
+      <div class="ttStage rv" id="ttStage" data-cur="Drag">
+        <div class="ttFloor" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="ttRing" id="ttRing"></div>
+        <p class="ttHint mono" aria-hidden="true"><span class="hFine">Drag to turn · or pick a piece from the list</span><span class="hTouch">Swipe to turn, or tap a name below</span></p>
+      </div>
+      <div class="ttInfo"><ol class="ttTabs" id="ttTabs" aria-label="Featured products"></ol>
+        <div class="ttHead">
+          <span class="ttCount mono"><b id="ttNo">01</b> / 04</span>
+          <h3 class="ttTitle" id="ttTitle" aria-live="polite"></h3>
+          <span class="ttKind mono" id="ttKind"></span>
+        </div>
+        <div class="ttBody">
+          <p class="ttD" id="ttD"></p>
+          <p class="ttP" id="ttP"></p>
+          <div class="acts">
+            <button class="ttArrow" id="ttPrev" aria-label="Previous product"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+            <button class="ttArrow" id="ttNext" aria-label="Next product"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+            <button class="btn mag" id="fpAsk">Ask about this <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+            <button class="btn ghost" id="fpMore">View details</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="idxNote rv">Also made to order: <b>functional parts</b> — gears, jigs, housings — and <b>display &amp; decor</b>, sculptural one-offs. Both on quote.</p>
+  </div>
+</section>
+
+<!-- PRODUCT LIST -->
+<section class="sec" id="catalogue" style="padding-top:0">
+  <div class="wrap">
+    <div class="sHead">
+      <div><p class="kick">Product list</p><h2 class="disp split">What shall we print?</h2></div>
+      <p class="lede rv">The five kinds of work we are asked for most. Open each one to see more and ask about it; everything else we print is in the strip underneath, behind the filter.</p>
+    </div>
+    <ol class="px rv" id="px"></ol>
+    <div class="plBar rv">
+      <h3 class="plHd">Also on the plate</h3>
+      <span class="mono" id="plCount"></span>
+      <div class="plF">
+        <button class="plFilter" id="plFilter" aria-haspopup="true" aria-expanded="false" aria-controls="plMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span id="plLabel">All other pieces</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="plMenu" id="plMenu" role="menu" aria-label="Filter the other pieces"></div>
+      </div>
+    </div>
+    <ol class="pl" id="pl"></ol>
+  </div>
+</section>
+
+<!-- WHAT WE DO -->
+<section class="sec dark" id="services">
+  <div class="wrap">
+    <div class="sHead">
+      <div><p class="kick">What we do</p><h2 class="disp split">Four ways in.</h2></div>
+      <p class="lede rv">FONOIDZ is built by creators, thinkers and problem-solvers. Our team works at the intersection of design and technology, so every product is not only functional but visually refined and future-ready.</p>
+    </div>
+    <div class="doG" id="doG"></div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="sec" id="process">
+  <div class="wrap">
+    <div class="sHead"><div><p class="kick">How it works</p><h2 class="disp split">From idea to reality in three steps.</h2></div></div>
+    <div class="hwG" id="hwG"><span class="hwLine" aria-hidden="true"><i></i></span></div>
+    <div class="rv" style="text-align:center;margin-top:clamp(34px,4vw,56px)"><a class="btn mag" href="#analyse">Start with step one <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+  </div>
+</section>
+
+<!-- WHY -->
+<section class="sec" id="why">
+  <div class="wrap">
+    <div class="sHead">
+      <div><p class="kick">Why FONOIDZ</p><h2 class="disp split">Innovate. Create. Elevate.</h2></div>
+      <p class="lede rv">More than a 3D printing company — creators of possibilities, helping you turn imagination into reality.</p>
+    </div>
+    <div class="wyG" id="wyG"></div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section class="sec" id="contact">
+  <div class="wrap">
+    <div class="ctaBox rv">
+      <p class="kick" style="justify-content:center">Send it over</p>
+      <h2 class="disp split">Tell us what you want to make.</h2>
+      <p class="lede" style="max-width:56ch;margin:18px auto 0">Attach the STL if you have one, or describe it in a line. We come back with a printability read, a price and a date — usually inside a day.</p>
+      <div class="needBox">
+        <div class="needHead"><span class="mono">What do you need? · tick any</span>
+          <span class="cAct"><b id="nCount">None picked</b><button type="button" id="nAll">Select all</button><button type="button" id="nNone">Clear</button></span></div>
+        <div class="needG" id="needs"></div>
+      </div>
+      <form id="ctForm" class="ctaForm" novalidate>
+        <input class="fI" id="fEmail" type="email" autocomplete="email" placeholder="Your email (optional)" aria-label="Your email, optional">
+        <input class="fI" id="fWhat" type="text" placeholder="What do you want printed?" aria-label="What do you want printed?">
+        <button class="btn acc mag" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.2-4A8.5 8.5 0 1 1 8.300 19z"/></svg> Send on WhatsApp</button>
+        <a class="btn ghost mag" href="https://www.instagram.com/fonoidz" target="_blank" rel="noopener" id="igLink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17 7h.01"/></svg> Instagram</a>
+      </form>
+      <div class="fErr" id="fErr" role="alert"></div>
+      <p class="note" id="ctaNote">Your requirement opens as a WhatsApp message to us. Attach your STL or a photo there.</p>
+      <div class="sent" id="sent" aria-live="polite"><div class="sBar"><i></i></div><h3 id="sentH"></h3><p id="sentTxt"></p><a class="sentGo" id="sentGo" target="_blank" rel="noopener"></a></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="ftr">
+  <div class="wrap">
+    <div class="fG">
+      <div><p class="lede" style="max-width:34ch">Custom 3D printed products, rapid prototyping, product design and small batch manufacturing — designed and printed under one roof.</p>
+        <div class="fSoc"><a href="https://wa.me/918150982619" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.2-4A8.5 8.5 0 1 1 8.300 19z"/></svg>+91 81509 82619</a><a href="https://www.instagram.com/fonoidz" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17 7h.01"/></svg>@fonoidz</a></div></div>
+      <div><h4>Explore</h4><ul id="fNav"></ul></div>
+      <div><h4>Services</h4><ul><li>Custom printed products</li><li>Rapid prototyping</li><li>Product design &amp; development</li><li>Small batch manufacturing</li></ul></div>
+      <div><h4>Files we take</h4><ul><li>STL</li><li>OBJ</li><li>STEP</li><li>Or just an idea</li></ul></div>
+    </div>
+    <div class="fMark" id="fMark">
+      <svg class="logo fGhost" viewBox="230 580 6970 2180"><use href="#fzFlat" width="7423" height="3387"/></svg>
+      <svg class="logo fArt" viewBox="230 580 6970 2180"><use href="#fzArt" width="7423" height="3387"/></svg>
+    </div>
+    <div class="fBot"><span>© 2026 FONOIDZ</span><span>Innovate · Create · Elevate</span><button id="toTop">Back to top ↑</button></div>
+  </div>
+</footer>
+<a class="waF" id="waF" href="https://wa.me/918150982619?text=Hi%20FONOIDZ%2C%20I%20have%20a%20question%20about%203D%20printing." target="_blank" rel="noopener" aria-label="Chat with FONOIDZ on WhatsApp"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg><span>Chat on WhatsApp</span></a>
+
+<aside class="scrim" id="scrim"></aside>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dwT" aria-hidden="true">
+  <button class="dwX" id="dwX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <figure><img id="dwI" alt=""></figure>
+  <div class="dwBody"><span class="kick" id="dwK" style="margin:0"></span><h3 id="dwT"></h3><p id="dwD"></p><span class="pr" id="dwP"></span>
+    <div class="acts" style="margin-top:8px"><button class="btn" id="dwAsk">Ask about this <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></div>
+</aside>

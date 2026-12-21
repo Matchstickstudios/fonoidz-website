@@ -1,0 +1,285 @@
+<script>
+addEventListener('DOMContentLoaded',function(){try{if(!window.THREE)return;"use strict";
+const {OrbitControls,RoomEnvironment,RoundedBoxGeometry}=THREE;
+/* ================= Test print: a studio render of a 3D printer that prints the visitor's word =================
+   Lit like a product shot: a seamless dark studio, one soft key from above, a gold rim light,
+   soft shadows and a little bloom on whatever is hot. The machine is an enclosed CoreXY:
+   grooved aluminium extrusions, smoked glass with an open door, steppers, belts, chrome rods,
+   lead screws, a toolhead with a spinning fan and a brass nozzle, a heated bed with a textured
+   sheet, and a spool feeding through a PTFE tube. The word is laid down bead by bead; each
+   bead leaves the nozzle glowing and cools to the filament colour. Drag to orbit. */
+
+const cv=document.getElementById('tp3'); if(cv){
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const COARSE=matchMedia('(pointer:coarse)').matches,LITE=COARSE||innerWidth<900;
+const $=id=>document.getElementById(id);
+const BG=0x0b0b0d;
+const gl=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+gl.setPixelRatio(Math.min(devicePixelRatio||1,LITE?1.25:1.5));gl.outputColorSpace=THREE.SRGBColorSpace;
+gl.toneMapping=THREE.ACESFilmicToneMapping;gl.toneMappingExposure=1.08;
+gl.shadowMap.enabled=true;gl.shadowMap.type=LITE?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(BG);scene.fog=new THREE.Fog(BG,1500,3400);
+const pm=new THREE.PMREMGenerator(gl);scene.environment=pm.fromScene(new RoomEnvironment(),.03).texture;
+const cam=new THREE.PerspectiveCamera(30,1,10,6000);cam.position.set(560,330,760);
+const ctl=new OrbitControls(cam,cv);ctl.target.set(25,232,0);ctl.enableDamping=true;ctl.dampingFactor=.06;ctl.enableZoom=false;ctl.enablePan=false;
+if(COARSE){ctl.enableRotate=false;cv.style.touchAction='pan-y';}
+ctl.minPolarAngle=.7;ctl.maxPolarAngle=1.5;ctl.autoRotate=!RM;ctl.autoRotateSpeed=.45;ctl.rotateSpeed=.6;
+
+/* ---------- studio light ---------- */
+scene.add(new THREE.HemisphereLight(0xffffff,0x0b0b0d,.5));
+const key=new THREE.SpotLight(0xffffff,2.2,0,.5,1,0);key.position.set(260,1150,520);key.target.position.set(0,180,0);scene.add(key,key.target);
+key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.near=500;key.shadow.camera.far=2200;key.shadow.bias=-.0004;key.shadow.radius=7;
+const rim=new THREE.DirectionalLight(0xffffff,.45);rim.position.set(-520,300,-460);scene.add(rim);
+const fill=new THREE.DirectionalLight(0xffffff,.3);fill.position.set(500,160,300);scene.add(fill);
+
+/* ---------- textures made on a canvas ---------- */
+const tex=(w,h,draw,rx,ry)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;if(rx)t.repeat.set(rx,ry||rx);t.anisotropy=8;return t;};
+const brushed=tex(256,256,(c,w,h)=>{c.fillStyle='#808080';c.fillRect(0,0,w,h);for(let i=0;i<1400;i++){const v=110+Math.random()*50|0;c.fillStyle=`rgb(${v},${v},${v})`;c.fillRect(0,Math.random()*h,w,1);}});
+const thread=tex(64,64,(c,w,h)=>{c.fillStyle='#777';c.fillRect(0,0,w,h);c.strokeStyle='#e8e8e8';c.lineWidth=7;for(let i=-64;i<128;i+=16){c.beginPath();c.moveTo(0,i);c.lineTo(64,i+16);c.stroke();}});
+const peiC=tex(512,512,(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#4a3a16');g.addColorStop(.5,'#6b521c');g.addColorStop(1,'#3d3012');c.fillStyle=g;c.fillRect(0,0,w,h);
+  for(let i=0;i<26000;i++){c.fillStyle=`rgba(255,225,140,${Math.random()*.09})`;c.fillRect(Math.random()*w,Math.random()*h,1.6,1.6);}
+  c.strokeStyle='rgba(253,221,84,.16)';c.lineWidth=1;for(let i=32;i<w;i+=32){c.beginPath();c.moveTo(i,0);c.lineTo(i,h);c.moveTo(0,i);c.lineTo(w,i);c.stroke();}
+  c.fillStyle='rgba(253,221,84,.4)';c.font='600 20px JetBrains Mono, monospace';c.fillText('FONOIDZ · TEXTURED PEI · 256 × 256',18,494);});
+peiC.colorSpace=THREE.SRGBColorSpace;
+const peiB=tex(256,256,(c,w,h)=>{c.fillStyle='#808080';c.fillRect(0,0,w,h);for(let i=0;i<9000;i++){const v=Math.random()*255|0;c.fillStyle=`rgb(${v},${v},${v})`;c.fillRect(Math.random()*w,Math.random()*h,2,2);}},3);
+const wind=tex(64,256,(c,w,h)=>{for(let y=0;y<h;y+=4){const v=150+Math.random()*90|0;c.fillStyle=`rgb(${v},${v},${v})`;c.fillRect(0,y,w,3);c.fillStyle='#555';c.fillRect(0,y+3,w,1);}},1,1);
+
+/* ---------- materials ---------- */
+const M={
+  alu:new THREE.MeshStandardMaterial({color:0x17171a,metalness:.9,roughness:.36,roughnessMap:brushed}),
+  body:new THREE.MeshStandardMaterial({color:0x121215,metalness:.35,roughness:.5}),
+  plastic:new THREE.MeshStandardMaterial({color:0x1c1c20,metalness:.1,roughness:.62}),
+  rubber:new THREE.MeshStandardMaterial({color:0x0a0a0b,metalness:0,roughness:.95}),
+  gold:new THREE.MeshStandardMaterial({color:0xC79B2D,metalness:.9,roughness:.45}),
+  chrome:new THREE.MeshStandardMaterial({color:0xc9ccd1,metalness:1,roughness:.3}),
+  steel:new THREE.MeshStandardMaterial({color:0x9a9da3,metalness:1,roughness:.3}),
+  screw:new THREE.MeshStandardMaterial({color:0xb9bcc2,metalness:1,roughness:.28,bumpMap:thread,bumpScale:1.2}),
+  glass:new THREE.MeshPhysicalMaterial({color:0x2a3038,metalness:0,roughness:.02,transparent:true,opacity:.1,side:THREE.DoubleSide,depthWrite:false,envMapIntensity:.35}),
+  belt:new THREE.MeshStandardMaterial({color:0x050506,roughness:.85}),
+  brass:new THREE.MeshStandardMaterial({color:0xC89B3C,metalness:1,roughness:.22,emissive:0xff6a10,emissiveIntensity:0}),
+  block:new THREE.MeshStandardMaterial({color:0x8a5a2b,metalness:.9,roughness:.35,emissive:0xff5a10,emissiveIntensity:0}),
+  heater:new THREE.MeshStandardMaterial({color:0xb5461e,roughness:.7}),
+  ptfe:new THREE.MeshPhysicalMaterial({color:0xf4f4f0,roughness:.25,transparent:true,opacity:.55,transmission:0}),
+  fil:new THREE.MeshStandardMaterial({color:0xE2BC40,metalness:.3,roughness:.36,bumpMap:wind,bumpScale:.8}),
+  led:new THREE.MeshBasicMaterial({color:0xbfbfbf}),
+};
+const add=(o,p,sh=true)=>{o.castShadow=sh;o.receiveShadow=true;(p||scene).add(o);return o;};
+const box=(w,h,d,m,x,y,z,p,r)=>{const o=new THREE.Mesh(r?new RoundedBoxGeometry(w,h,d,3,r):new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);return add(o,p);};
+const cyl=(r,h,m,x,y,z,p,ax,seg)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg||28),m);o.position.set(x,y,z);if(ax==='x')o.rotation.z=Math.PI/2;if(ax==='z')o.rotation.x=Math.PI/2;return add(o,p);};
+
+/* aluminium extrusion: a 20 mm profile with a T-slot down every face */
+const PROF=(()=>{const h=10,g=3,d=4.6,s=new THREE.Shape(),P=[[-h,-h],[-g,-h],[-g,-h+d],[g,-h+d],[g,-h],[h,-h],[h,-g],[h-d,-g],[h-d,g],[h,g],[h,h],[g,h],[g,h-d],[-g,h-d],[-g,h],[-h,h],[-h,g],[-h+d,g],[-h+d,-g],[-h,-g]];
+  s.moveTo(P[0][0],P[0][1]);P.slice(1).forEach(p=>s.lineTo(p[0],p[1]));s.closePath();return s;})();
+const ext=(len,ax,x,y,z,p)=>{const g=new THREE.ExtrudeGeometry(PROF,{depth:len,bevelEnabled:false});g.translate(0,0,-len/2);const o=new THREE.Mesh(g,M.alu);
+  if(ax==='y')o.rotation.x=Math.PI/2;if(ax==='x')o.rotation.y=Math.PI/2;o.position.set(x,y,z);return add(o,p);};
+const nema=(x,y,z,p,up=true)=>{const g=new THREE.Group();g.position.set(x,y,z);(p||scene).add(g);
+  box(42,34,42,M.body,0,0,0,g,3);box(42,5,42,M.steel,0,up?19:-19,0,g);box(42,5,42,M.steel,0,up?-19:19,0,g);
+  cyl(2.5,22,M.chrome,0,up?32:-32,0,g);cyl(7,9,M.gold,0,up?36:-36,0,g,null,20);return g;};
+
+Object.values(M).forEach(m=>{if('envMapIntensity' in m&&m!==M.glass)m.envMapIntensity=.45;});
+/* ---------- studio floor ---------- */
+{const f=new THREE.Mesh(new THREE.CircleGeometry(3400,72),new THREE.MeshStandardMaterial({color:0x0e0e10,metalness:0,roughness:.95,envMapIntensity:.1}));f.rotation.x=-Math.PI/2;f.receiveShadow=true;scene.add(f);}
+
+/* ---------- the machine ---------- */
+const W=320,D=320,H=430,BASE=58,TOP=H;
+// base: a rounded housing on rubber feet, with a screen, a knob and a power light
+box(W+44,BASE-8,D+44,M.body,0,8+(BASE-8)/2,0,null,7);
+box(W+46,3,D+46,M.body,0,BASE-1,0,null,1.4);
+for(const sx of[-1,1])for(const sz of[-1,1])cyl(14,8,M.rubber,sx*(W/2+2),4,sz*(D/2+2));
+const scrC=document.createElement('canvas');scrC.width=320;scrC.height=120;const scr=scrC.getContext('2d');const scrT=new THREE.CanvasTexture(scrC);scrT.colorSpace=THREE.SRGBColorSpace;
+box(124,44,4,M.plastic,-58,33,D/2+22,null,2);
+{const o=new THREE.Mesh(new THREE.PlaneGeometry(112,36),new THREE.MeshBasicMaterial({map:scrT,toneMapped:false}));o.position.set(-58,33,D/2+24.3);scene.add(o);}
+cyl(11,10,M.alu,52,33,D/2+26,null,'z');cyl(8,4,M.gold,52,33,D/2+32,null,'z');
+{const o=new THREE.Mesh(new THREE.CircleGeometry(3,16),new THREE.MeshBasicMaterial({color:0x6BE3A2,toneMapped:false}));o.position.set(96,33,D/2+22.3);scene.add(o);}
+for(let i=0;i<7;i++)box(3,22,2,M.rubber,118+i*7,33,D/2+22);                                   // vent slots
+// frame: four posts and a top ring of extrusion, gold corner brackets
+for(const sx of[-1,1])for(const sz of[-1,1])ext(H-BASE,'y',sx*W/2,BASE+(H-BASE)/2,sz*D/2);
+for(const sz of[-1,1])ext(W-20,'x',0,TOP-10,sz*D/2);
+for(const sx of[-1,1])ext(D-20,'z',sx*W/2,TOP-10,0);
+for(const sx of[-1,1])for(const sz of[-1,1]){box(24,5,24,M.gold,sx*W/2,TOP+2.5,sz*D/2,null,1.5);
+  const b=box(16,16,3,M.gold,sx*(W/2-18),TOP-28,sz*(D/2),null);b.rotation.z=Math.PI/4;}
+// smoked glass: back, both sides and the lid; the door stands open so the print is in plain view
+const pane=(w,h,x,y,z,ry,rx)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),M.glass);o.position.set(x,y,z);if(ry)o.rotation.y=ry;if(rx)o.rotation.x=rx;o.renderOrder=2;scene.add(o);return o;};
+const GH=H-BASE-22,GY=BASE+GH/2+1;
+pane(W-22,GH,0,GY,-D/2);pane(D-22,GH,-W/2,GY,0,Math.PI/2);pane(D-22,GH,W/2,GY,0,Math.PI/2);pane(W-22,D-22,0,TOP+1,0,0,-Math.PI/2);
+{const door=new THREE.Group();door.position.set(-W/2-2,0,D/2+11);door.rotation.y=-1.72;scene.add(door);
+ const g=new THREE.Mesh(new THREE.PlaneGeometry(W-6,GH),M.glass);g.position.set((W-6)/2,GY,0);g.renderOrder=2;door.add(g);
+ box(W-6,5,5,M.alu,(W-6)/2,GY+GH/2,0,door);box(W-6,5,5,M.alu,(W-6)/2,GY-GH/2,0,door);box(5,GH,5,M.alu,W-8,GY,0,door);
+ cyl(4,90,M.gold,W-22,GY,8,door);for(const s of[-1,1])cyl(2.5,8,M.gold,W-22,GY+s*36,4,door,'z');
+ for(const s of[-1,1])cyl(4.5,26,M.steel,0,GY+s*(GH/2-40),0,door);}
+// cabin light: a warm strip under the front top rail
+box(W-60,2,5,M.led,0,TOP-21.5,D/2-10,null).castShadow=false;
+const cabin=new THREE.PointLight(0xffffff,.7,560,0);cabin.position.set(0,TOP-40,D/2-30);scene.add(cabin);
+// Z axis: two steppers in the back of the base driving lead screws, two chrome guide rods
+const ZL=H-BASE-40;
+for(const sx of[-1,1]){const g=new THREE.Mesh(new THREE.CylinderGeometry(5,5,ZL,20),M.screw);g.position.set(sx*96,BASE+ZL/2,-D/2+34);add(g);
+  cyl(9,16,M.gold,sx*96,BASE+10,-D/2+34);cyl(5,ZL,M.chrome,sx*128,BASE+ZL/2,-D/2+34);box(22,10,22,M.alu,sx*112,TOP-26,-D/2+34);}
+thread.repeat.set(2,ZL/14);
+// bed: carriage, heater mat, aluminium plate, textured gold sheet, levelling knobs
+const bed=new THREE.Group();scene.add(bed);
+box(300,14,26,M.alu,0,-30,-126,bed,2);for(const sx of[-1,1]){box(24,14,250,M.alu,sx*112,-30,-6,bed,2);cyl(11,18,M.gold,sx*96,-30,-126,bed);cyl(10,22,M.steel,sx*128,-30,-126,bed);}
+box(248,3,248,M.heater,0,-11,0,bed);box(256,7,256,M.steel,0,-6,0,bed,1.5);
+{const o=new THREE.Mesh(new THREE.BoxGeometry(252,1.8,252),new THREE.MeshStandardMaterial({map:peiC,bumpMap:peiB,bumpScale:.5,metalness:.55,roughness:.62}));o.position.y=-.9;o.receiveShadow=true;bed.add(o);}
+for(const sx of[-1,1])for(const sz of[-1,1]){cyl(9,8,M.gold,sx*112,-20,sz*108,bed,null,10);cyl(2.2,14,M.chrome,sx*112,-17,sz*108,bed);}
+box(34,4,10,M.gold,0,-2,131,bed,1);                                                                  // sheet tab
+const printG=new THREE.Group();bed.add(printG);
+// XY: chrome Y rods on both sides, steppers in the back corners, idlers in front, belts
+const RAIL_Y=TOP-54;
+for(const sx of[-1,1]){cyl(5,D-44,M.chrome,sx*(W/2-26),RAIL_Y,0,null,'z');nema(sx*(W/2-34),RAIL_Y-4,-D/2+34);
+  cyl(7,8,M.chrome,sx*(W/2-34),RAIL_Y+30,D/2-30);cyl(2.5,26,M.steel,sx*(W/2-34),RAIL_Y+18,D/2-30);
+  box(1.6,6,D-70,M.belt,sx*(W/2-41),RAIL_Y+30,0);box(1.6,6,D-70,M.belt,sx*(W/2-27),RAIL_Y+30,0);}
+box(W-80,6,1.6,M.belt,0,RAIL_Y+30,-D/2+27);
+const beam=new THREE.Group();scene.add(beam);
+ext(W-70,'x',0,0,0,beam);cyl(4,W-78,M.chrome,0,-15,0,beam,'x');
+for(const sx of[-1,1]){box(30,30,44,M.body,sx*(W/2-26),0,0,beam,4);box(31,4,45,M.gold,sx*(W/2-26),16,0,beam,1);cyl(6,7,M.chrome,sx*(W/2-44),30,8,beam);}
+box(W-90,6,1.6,M.belt,0,30,11,beam);box(W-90,6,1.6,M.belt,0,30,-11,beam);
+// toolhead: shroud, gold badge plate, fan behind a grille, cooling duct, heatsink, heater block, brass nozzle
+const head=new THREE.Group();beam.add(head);
+box(50,56,44,M.plastic,0,-18,22,head,6);box(52,5,46,M.gold,0,12,22,head,1.5);box(30,34,24,M.body,0,2,-12,head,3);
+const fan=new THREE.Group();fan.position.set(0,-16,44.6);head.add(fan);
+{const ring=new THREE.Mesh(new THREE.TorusGeometry(17,2.2,10,36),M.body);ring.position.set(0,-16,44.6);add(ring,head);
+ for(let i=0;i<7;i++){const b=new THREE.Mesh(new THREE.BoxGeometry(13,5,.8),M.rubber);const a=i/7*Math.PI*2;b.position.set(Math.cos(a)*9,Math.sin(a)*9,0);b.rotation.set(.5,0,a);fan.add(b);}
+ const hub=new THREE.Mesh(new THREE.CylinderGeometry(5,5,3,20),M.gold);hub.rotation.x=Math.PI/2;hub.position.set(0,-16,46.4);add(hub,head);
+ for(const r of[7,12])add(new THREE.Mesh(new THREE.TorusGeometry(r,.5,6,28),M.steel),head).position.set(0,-16,46.8);
+ for(const a of[0,Math.PI/2])add(new THREE.Mesh(new THREE.BoxGeometry(34,.9,.9),M.steel),head).position.set(0,-16,46.8),head.children[head.children.length-1].rotation.z=a+Math.PI/4;}
+{const d=box(18,22,10,M.plastic,-24,-46,30,head,2);d.rotation.z=-.5;const d2=box(18,22,10,M.plastic,24,-46,30,head,2);d2.rotation.z=.5;}
+for(let i=0;i<6;i++)box(20,1.5,18,M.steel,0,-49-i*3.4,22,head);
+cyl(3,10,M.steel,0,-70,22,head);
+box(22,11,17,M.block,0,-78,22,head,1.5);cyl(2.4,24,M.heater,6,-78,22,head,'x');
+{const n=new THREE.Mesh(new THREE.CylinderGeometry(5,5,4,6),M.brass);n.position.set(0,-85.5,22);add(n,head);
+ const c=new THREE.Mesh(new THREE.ConeGeometry(4.4,7,20),M.brass);c.rotation.x=Math.PI;c.position.set(0,-91,22);add(c,head);}
+const NOZ_OFF=94.5,HZ=22;
+const tipLight=new THREE.PointLight(0xffa040,0,130,0);tipLight.position.set(0,-98,HZ);head.add(tipLight);
+const melt=new THREE.Mesh(new THREE.SphereGeometry(2,12,8),new THREE.MeshBasicMaterial({color:0xfff0c0}));melt.position.set(0,-NOZ_OFF-.6,HZ);melt.visible=false;head.add(melt);
+const partLed=new THREE.PointLight(0xffffff,.5,160,0);partLed.position.set(0,-66,40);head.add(partLed);
+cyl(4,12,M.gold,0,17,22,head);                                                                        // tube fitting
+const NOZ_Y=RAIL_Y-NOZ_OFF;
+// spool on the right side, on an arm, with the PTFE tube running into the head
+const SP=new THREE.Vector3(W/2+62,TOP-150,-30);
+box(12,150,14,M.alu,W/2+16,TOP-120,-30,null,2);cyl(7,70,M.steel,W/2+44,SP.y,SP.z,null,'x');
+const spool=new THREE.Group();spool.position.copy(SP);scene.add(spool);
+{for(const s of[-1,1]){const f=new THREE.Mesh(new THREE.CylinderGeometry(82,82,4,56),M.plastic);f.rotation.z=Math.PI/2;f.position.x=s*30;add(f,spool);
+   const lip=new THREE.Mesh(new THREE.TorusGeometry(82,2,8,56),M.body);lip.rotation.y=Math.PI/2;lip.position.x=s*30;add(lip,spool);
+   for(let i=0;i<5;i++){const h=new THREE.Mesh(new THREE.CylinderGeometry(15,15,5,20),M.rubber);const a=i/5*Math.PI*2;h.rotation.z=Math.PI/2;h.position.set(s*30,Math.cos(a)*50,Math.sin(a)*50);spool.add(h);}}
+ const w=new THREE.Mesh(new THREE.CylinderGeometry(68,68,56,56,1,true),M.fil);w.rotation.z=Math.PI/2;add(w,spool);
+ const hub=new THREE.Mesh(new THREE.CylinderGeometry(22,22,66,28),M.gold);hub.rotation.z=Math.PI/2;add(hub,spool);}
+wind.repeat.set(1,2);
+let tube=null;
+function feed(){const hp=new THREE.Vector3();head.getWorldPosition(hp);hp.y+=24;hp.z+=HZ;
+  const a=new THREE.Vector3(SP.x,SP.y+68,SP.z),b=new THREE.Vector3(SP.x-34,TOP+44,SP.z+10),c=new THREE.Vector3(hp.x*.5+40,TOP+62,hp.z*.6),d=new THREE.Vector3(hp.x,hp.y+46,hp.z);
+  const g=new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a,b,c,d,hp]),24,2.2,6,false);
+  if(tube){tube.geometry.dispose();tube.geometry=g;}else{tube=new THREE.Mesh(g,M.ptfe);tube.castShadow=true;scene.add(tube);}}
+
+/* ---------- post: a touch of bloom on the hot parts ---------- */
+
+
+
+
+/* ---------- slicing the word ---------- */
+const NR=26,DEP=10,BEAD=3;     // layers, part depth, passes across the depth
+let job=null;
+function slice(word){
+  word=(word||'').toUpperCase().replace(/[^A-Z0-9 &.!?-]/g,'').trim().slice(0,10)||'FONOIDZ';
+  const o=document.createElement('canvas'),c=o.getContext('2d',{willReadFrequently:true}),fs=NR*1.32,font=`800 ${fs}px Unbounded, system-ui, sans-serif`;
+  c.font=font;const cols=Math.ceil(c.measureText(word).width)+4;o.width=cols;o.height=NR;c.font=font;c.fillStyle='#fff';c.fillText(word,2,NR-1);
+  const d=c.getImageData(0,0,cols,NR).data,s=Math.min(210/cols,2.3),x0=-cols*s/2,moves=[];let len=0;
+  for(let L=0;L<NR;L++){const y=NR-1-L,segs=[];let st=-1;
+    for(let x=0;x<=cols;x++){const on=x<cols&&d[(y*cols+x)*4+3]>110;if(on&&st<0)st=x;if(!on&&st>=0){segs.push([st,x]);st=-1;}}
+    if(L%2)segs.reverse();
+    for(const g of segs){const xa=x0+g[0]*s+s*.2,xb=x0+g[1]*s-s*.2;
+      for(let p=0;p<BEAD;p++){const z=-DEP/2+(p+.5)*DEP/BEAD,fw=(p+L)%2===0;
+        moves.push({L,z,xa:fw?xa:xb,xb:fw?xb:xa,len:Math.abs(xb-xa)});len+=Math.abs(xb-xa);}}}
+  return {word,moves,len,lh:s,nr:NR};
+}
+/* a bead is a squashed cylinder lying along X, so layers read as rounded lines of plastic */
+const beadGeo=(()=>{const g=new THREE.CylinderGeometry(.5,.5,1,LITE?6:10,1);g.rotateZ(Math.PI/2);g.translate(.5,0,0);return g;})();
+const HOT=new THREE.Color(1.5,1.05,.5),COOL=new THREE.Color(0xE2BC40),tmpC=new THREE.Color();
+let inst=null,born=null;
+function startJob(word,instant){
+  if(inst){const old=inst,t0=performance.now();old.material.transparent=true;
+    (function fade(t){const k=Math.min(1,(t-t0)/500);old.position.y=k*70;old.material.opacity=1-k;if(k<1)requestAnimationFrame(fade);else{printG.remove(old);old.dispose();old.material.dispose();}})(t0);}
+  job=slice(word);const n=job.moves.length;
+  inst=new THREE.InstancedMesh(beadGeo,new THREE.MeshStandardMaterial({color:0xffffff,metalness:.05,roughness:.6,envMapIntensity:.4}),n);
+  inst.count=0;inst.castShadow=true;inst.receiveShadow=true;inst.frustumCulled=false;inst.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);printG.add(inst);
+  born=new Float64Array(n);
+  Object.assign(job,{i:0,t0:performance.now(),heat:instant?1:0,state:instant?'print':'heat',x:job.moves[0].xa,z:job.moves[0].z,dist:0,cold:0});
+  job.v=job.len/Math.min(18,Math.max(10,7+job.len/260));
+  if(instant){while(job.i<n){layBead(job.i,1);born[job.i]=-1e9;inst.setColorAt(job.i,COOL);job.i++;}inst.instanceColor.needsUpdate=true;finish();}
+  $('tpS').textContent='Heating · slicing “'+job.word+'” into '+job.nr+' layers';
+}
+const mtx=new THREE.Matrix4(),q=new THREE.Quaternion(),YAX=new THREE.Vector3(0,1,0),v3a=new THREE.Vector3(),v3b=new THREE.Vector3();
+function layBead(k,f){const m=job.moves[k],fwd=m.xb>=m.xa,l=Math.max(.01,m.len*f);
+  mtx.compose(v3a.set(m.xa,(m.L+.5)*job.lh,m.z),q.setFromAxisAngle(YAX,fwd?0:Math.PI),v3b.set(l,job.lh*1.12,DEP/BEAD*1.12));
+  inst.setMatrixAt(k,mtx);inst.count=Math.max(inst.count,k+1);inst.instanceMatrix.needsUpdate=true;}
+function cool(now){if(!inst||!job)return;const end=Math.min(job.i,job.moves.length-1);let ch=false;
+  for(let k=job.cold;k<=end&&k<inst.count;k++){const t=(now-born[k])/1600;
+    if(t>=1){inst.setColorAt(k,COOL);if(k===job.cold)job.cold++;}else inst.setColorAt(k,tmpC.copy(HOT).lerp(COOL,Math.max(0,t)*(2-Math.max(0,t))));ch=true;}
+  if(ch)inst.instanceColor.needsUpdate=true;}
+function finish(){job.state='done';melt.visible=false;$('tpS').textContent='“'+job.word+'” printed · '+job.nr+' layers · '+Math.round(job.len)+' mm of filament';}
+window.FZTP={print:w=>{$('tpIn').value=(w||'').toUpperCase();startJob(w,RM);}};
+
+/* ---------- filament colour ---------- */
+document.querySelectorAll('.tpFil button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tpFil button').forEach(x=>x.classList.toggle('on',x===b));
+  M.fil.color.set(b.dataset.c);COOL.set(b.dataset.c);if(inst){for(let k=0;k<inst.count;k++)inst.setColorAt(k,COOL);inst.instanceColor.needsUpdate=true;if(job)job.cold=Math.max(0,job.i-80);}});
+
+/* ---------- motion ---------- */
+let headX=0,headZ=0,bedY=NOZ_Y-1,last=performance.now(),vis=false,started=false,scrN=0;
+function hud(){if(!job)return;const p=job.state==='done'?1:job.dist/job.len,L=job.state==='done'?job.nr:(job.moves[Math.min(job.i,job.moves.length-1)].L+1);
+  const nzT=Math.round(25+job.heat*190),bdT=Math.round(25+Math.min(1,job.heat*1.4)*35);
+  $('tpNz').textContent=nzT+'°C';$('tpBd').textContent=bdT+'°C';$('tpLy').textContent=String(L).padStart(2,'0')+' / '+job.nr;
+  const left=job.state==='done'?0:Math.max(0,(job.len-job.dist)/job.v);$('tpTm').textContent=job.state==='heat'?'heating':'0:'+String(Math.ceil(left)).padStart(2,'0');
+  $('tpPg').style.transform=`scaleX(${p})`;
+  if(++scrN%8===0){scr.fillStyle='#060607';scr.fillRect(0,0,320,120);scr.fillStyle='#FDDD54';scr.font='600 26px JetBrains Mono, monospace';
+    scr.fillText(job.state==='done'?'PRINT DONE':job.state==='heat'?'HEATING '+nzT+'°C':'LAYER '+String(L).padStart(2,'0')+' · '+Math.round(p*100)+'%',16,46);
+    scr.fillStyle='rgba(244,242,237,.6)';scr.font='500 15px JetBrains Mono, monospace';scr.fillText('NOZ '+nzT+'°  BED '+bdT+'°',16,72);
+    scr.fillStyle='rgba(253,221,84,.22)';scr.fillRect(16,90,288,10);scr.fillStyle='#FDDD54';scr.fillRect(16,90,288*p,10);scrT.needsUpdate=true;}}
+function step(dt,now){
+  if(!job)return;
+  if(job.state==='heat'){job.heat=Math.min(1,job.heat+dt/1.8);if(job.heat>=1){job.state='print';$('tpS').textContent='Printing “'+job.word+'”';}}
+  let budget=job.state==='print'?job.v*dt:0,extruding=false;
+  while(budget>0&&job.state==='print'){
+    if(job.i>=job.moves.length){finish();break;}
+    const m=job.moves[job.i],dTravel=Math.hypot(m.xa-job.x,m.z-job.z);
+    if(job.f===undefined&&dTravel>.05){const k=Math.min(1,budget*3/dTravel);job.x+=(m.xa-job.x)*k;job.z+=(m.z-job.z)*k;budget-=k*dTravel/3;continue;}
+    if(job.f===undefined){job.f=0;born[job.i]=now;}
+    const use=Math.min(m.len*(1-job.f),budget);job.f+=m.len?use/m.len:1;budget-=use;job.dist+=use;extruding=true;
+    layBead(job.i,Math.min(1,job.f));job.x=m.xa+(m.xb-m.xa)*Math.min(1,job.f);job.z=m.z;
+    if(job.f>=1-1e-6){job.i++;job.f=undefined;}
+  }
+  cool(now);
+  const L=job.state==='done'?job.nr-1:job.moves[Math.min(job.i,job.moves.length-1)].L;
+  if(job.state==='done'){headX+=(-W/2+70-headX)*.04;headZ+=(-D/2+90-headZ)*.04;bedY+=(NOZ_Y-170-bedY)*.025;}
+  else{headX=job.x;headZ=job.z;bedY+=(NOZ_Y-(L+1)*job.lh-.15-bedY)*.25;}
+  melt.visible=extruding;M.brass.emissiveIntensity=job.heat*.55;M.block.emissiveIntensity=job.heat*.35;tipLight.intensity=extruding?.6:job.heat*.15;
+  spool.rotation.x-=extruding?dt*.8:0;fan.rotation.z+=dt*(3+job.heat*34);
+}
+function place(){bed.position.y=bedY;beam.position.set(0,RAIL_Y,headZ-HZ);head.position.x=headX;}
+function size(){const r=cv.getBoundingClientRect();if(!r.width)return;gl.setSize(r.width,r.height,false);const ph=r.width<600;cam.aspect=ph?r.width/400:r.width/r.height;if(ph)cam.setViewOffset(r.width,400,0,62,r.width,r.height);else cam.clearViewOffset();
+  const off=cam.position.clone().sub(ctl.target);cam.position.copy(ctl.target).add(off.setLength(r.width<600?2250:1620));cam.updateProjectionMatrix();
+}
+addEventListener('resize',size);size();
+let fT=0,rT=1;
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;
+  /* a running print never pauses: it keeps laying beads while the page scrolls, and off screen it simply finishes unseen.
+     Only an idle machine (nothing printing) rests while the page is moving. */
+  const busy=job&&job.state!=='done',moving=t-(window.FZSC||0)<160;
+  if(started&&busy){step(dt,t);place();}
+  else if(vis&&!moving){step(dt,t);place();}
+  rT+=dt;
+  if(vis&&(busy||!moving)&&rT>=.032){rT=0;if((fT+=.032)>.15){feed();fT=0;}hud();ctl.update();gl.render(scene,cam);}
+  requestAnimationFrame(loop);}
+/* drawn before anyone gets here: the machine is rendered once as soon as the page settles, so the section is already
+   on screen when the hero scrolls away. The print itself starts when the section comes into view. */
+const draw1=()=>{size();place();feed();ctl.update();gl.render(scene,cam);};
+const boot=()=>{if(started)return;started=true;const go=()=>{startJob(window.FZTP_PEND||$('tpIn').value,RM);draw1();};
+  let gone=false;const once=()=>{if(gone)return;gone=true;go();};setTimeout(once,1500);   /* never wait long for the typeface */
+  (document.fonts?document.fonts.load('800 40px Unbounded'):Promise.resolve()).then(once,once);};
+setTimeout(()=>{try{draw1();}catch(e){}},600);
+/* the print begins by itself the first time the machine is on screen; a reload always begins again from an empty bed */
+new IntersectionObserver(es=>{vis=es[0].isIntersecting;if(vis){size();boot();}},{threshold:.05}).observe(cv);
+cv.addEventListener('pointerdown',()=>{ctl.autoRotate=false;});
+cv.addEventListener('pointerup',()=>{setTimeout(()=>{ctl.autoRotate=!RM;},2500);});
+place();feed();requestAnimationFrame(loop);
+}
+}catch(e){console.warn('3D view skipped:',e);}});
+</script>

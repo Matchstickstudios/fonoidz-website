@@ -1,0 +1,204 @@
+/* ================= the analyser (geometry is read here; the 3D view is a module) ================= */
+function parseSTL(buf){const dv=new DataView(buf),n=buf.byteLength;
+  if(n>=84){const tri=dv.getUint32(80,true);if(84+tri*50===n)return parseBin(dv,tri);}
+  return parseAscii(new TextDecoder().decode(new Uint8Array(buf)));}
+function parseBin(dv,tri){const P=new Float32Array(tri*9);let o=84,k=0;
+  for(let i=0;i<tri;i++){o+=12;for(let v=0;v<9;v++){P[k++]=dv.getFloat32(o,true);o+=4;}o+=2;}return {P,tri};}
+function parseAscii(txt){const re=/vertex\s+(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)/g,v=[];let m;
+  while((m=re.exec(txt)))v.push(+m[1],+m[2],+m[3]);const tri=(v.length/9)|0;return {P:new Float32Array(v.slice(0,tri*9)),tri};}
+function analyse(M){
+  const P=M.P,tri=M.tri,mn=[1e30,1e30,1e30],mx_=[-1e30,-1e30,-1e30],cosT=Math.cos(45*Math.PI/180);let vol6=0,area=0,over=0,flat=0;
+  for(let i=0;i<tri;i++){const a=i*9;
+    for(let k=0;k<3;k++)for(let d=0;d<3;d++){const q=P[a+k*3+d];if(q<mn[d])mn[d]=q;if(q>mx_[d])mx_[d]=q;}
+    const x1=P[a],y1=P[a+1],z1=P[a+2],x2=P[a+3],y2=P[a+4],z2=P[a+5],x3=P[a+6],y3=P[a+7],z3=P[a+8];
+    vol6+=x1*(y2*z3-y3*z2)-y1*(x2*z3-x3*z2)+z1*(x2*y3-x3*y2);
+    const bx=x2-x1,by=y2-y1,bz=z2-z1,cx=x3-x1,cy=y3-y1,cz=z3-z1,nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx,L=Math.hypot(nx,ny,nz),A=L/2;
+    area+=A;if(L>1e-9){const u=nz/L;if(u<-.999)flat+=A;else if(u<-cosT)over+=A;}
+  }
+  const vol=Math.abs(vol6)/6;let manifold=null,open=0;
+  if(tri<=260000){const map=new Map(),q=1e4,idx=new Int32Array(tri*3);let id=0;
+    for(let i=0;i<tri*3;i++){const a=i*3,key=Math.round(P[a]*q)+'_'+Math.round(P[a+1]*q)+'_'+Math.round(P[a+2]*q);let g=map.get(key);if(g===undefined){g=id++;map.set(key,g);}idx[i]=g;}
+    const ed=new Map();for(let i=0;i<tri;i++)for(let e=0;e<3;e++){const p=idx[i*3+e],r=idx[i*3+(e+1)%3];if(p===r)continue;const k=p<r?p+'|'+r:r+'|'+p;ed.set(k,(ed.get(k)||0)+1);}
+    ed.forEach(c=>{if(c!==2)open++;});manifold=open===0;}
+  return {size:[mx_[0]-mn[0],mx_[1]-mn[1],mx_[2]-mn[2]],tri,vol,area,overPct:area?over/area*100:0,bedPct:area?flat/area*100:0,wall:area?2*vol/area:0,manifold,open};
+}
+/* Material and machine rates came from the original file, where they were marked as placeholders. Set your real ones here. */
+const MAT={pla:{n:"PLA",d:1.24,rate:1200,c:"#F4D24D"},petg:{n:"PETG",d:1.27,rate:1600,c:"#4FC3B5"},abs:{n:"ABS",d:1.04,rate:1400,c:"#E9E5DA"},
+  tpu:{n:"TPU",d:1.21,rate:2600,c:"#D9A93A"},resin:{n:"Resin",d:1.10,rate:3500,c:"#B9B4AA"}};
+const BED={x:256,y:256,z:300},MACHINE_RATE=90;
+function feas(S,k,c){
+  const m=MAT[k],fill=c.infill/100,lh=c.layer;
+  const fitsFlat=S.size[0]<=BED.x&&S.size[1]<=BED.y&&S.size[2]<=BED.z;
+  const dims=S.size.slice().sort((a,b)=>a-b),bed=[BED.x,BED.y,BED.z].sort((a,b)=>a-b),fitsRot=dims[0]<=bed[0]&&dims[1]<=bed[1]&&dims[2]<=bed[2];
+  const shell=Math.min(.92,S.wall>0?Math.min(1,2.4/S.wall):.55),solid=Math.min(1,shell+(1-shell)*fill),gram=S.vol/1000*m.d*solid;
+  const layers=Math.max(1,Math.ceil(S.size[2]/lh)),flow=11*(lh/.2);
+  const hrs=k==='resin'?(layers*6.5)/3600+S.vol/1000*.004:(S.vol*solid)/Math.max(1,flow)/3600+layers*2.4/3600;
+  const cost=gram/1000*m.rate+hrs*MACHINE_RATE;const is=[];let lv=0;
+  if(!fitsRot){lv=2;is.push([2,`At ${dims[2].toFixed(0)} mm on its longest side this is bigger than our ${BED.x} × ${BED.y} × ${BED.z} mm bed. We would split it and bond the parts, or scale it down — your call.`]);}
+  else if(!fitsFlat)is.push([1,'It does not fit as oriented, but it does once rotated on the bed. We will orient it for you.']);
+  if(S.overPct>28){lv=Math.max(lv,1);is.push([1,`${Math.round(S.overPct)}% of the surface overhangs past 45°. That prints, but it needs support material and the underside will be rougher.`]);}
+  else if(S.overPct>10)is.push([0,`${Math.round(S.overPct)}% mild overhang — light support, clean result.`]);
+  if(S.wall>0&&S.wall<1.2){lv=2;is.push([2,`Average wall works out at ${S.wall.toFixed(2)} mm. Under about 1.2 mm the part comes out fragile. We would thicken it before printing.`]);}
+  else if(S.wall>0&&S.wall<2)is.push([1,`Walls average ${S.wall.toFixed(2)} mm — printable, but we would add a perimeter for strength.`]);
+  if(S.manifold===false){lv=Math.max(lv,1);is.push([1,`${S.open} open edges — the mesh is not fully closed. Our slicer repairs this automatically in almost every case.`]);}
+  if(S.tri<40){lv=Math.max(lv,1);is.push([1,`Only ${S.tri} triangles. Curves will print faceted — export again at a finer tolerance if that matters.`]);}
+  if(S.tri>400000)is.push([0,`${S.tri.toLocaleString()} triangles — heavy file, but nothing we cannot slice.`]);
+  if(S.bedPct<1&&fitsRot)is.push([0,'Almost no flat face on the bed. We will add a brim so it holds during the first layers.']);
+  if(!is.length)is.push([0,'Nothing in the way. Geometry, walls and overhangs are all inside our normal envelope.']);
+  return {lv,is,gram,hrs,cost,layers,fitsFlat,fitsRot};
+}
+/* sample part: a (2,3) torus knot tube, closed, about 109 mm across */
+function knot(){
+  const U=240,V=24,Rr=16,r=6.5,C=u=>{const c=Math.cos(3*u);return [(2+c)*Math.cos(2*u)*Rr,(2+c)*Math.sin(2*u)*Rr,Math.sin(3*u)*Rr+Rr+r];};
+  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>{const l=Math.hypot(...a)||1;return [a[0]/l,a[1]/l,a[2]/l];},dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const T=[],N=[],c=[];for(let i=0;i<U;i++){const u=i/U*Math.PI*2;c.push(C(u));T.push(nrm(sub(C(u+1e-4),C(u-1e-4))));}
+  let n=nrm(crs(T[0],[0,0,1]));for(let i=0;i<U;i++){n=nrm(sub(n,T[i].map(x=>x*dot(n,T[i]))));N.push(n);}
+  const nE=nrm(sub(N[U-1],T[0].map(x=>x*dot(N[U-1],T[0])))),b0=crs(T[0],N[0]),tw=Math.atan2(dot(nE,b0),dot(nE,N[0]));
+  const ring=[];for(let i=0;i<U;i++){const B=crs(T[i],N[i]),ro=[];for(let j=0;j<V;j++){const a=j/V*Math.PI*2-tw*i/U;
+    ro.push([c[i][0]+r*(Math.cos(a)*N[i][0]+Math.sin(a)*B[0]),c[i][1]+r*(Math.cos(a)*N[i][1]+Math.sin(a)*B[1]),c[i][2]+r*(Math.cos(a)*N[i][2]+Math.sin(a)*B[2])]);}ring.push(ro);}
+  const P=new Float32Array(U*V*18);let k=0;const put=v=>{P[k++]=v[0];P[k++]=v[1];P[k++]=v[2];};
+  for(let i=0;i<U;i++)for(let j=0;j<V;j++){const a=ring[i][j],b=ring[(i+1)%U][j],cc=ring[(i+1)%U][(j+1)%V],d=ring[i][(j+1)%V];put(a);put(b);put(cc);put(a);put(cc);put(d);}
+  const M={P,tri:U*V*2};let v6=0;for(let t=0;t<M.tri;t++){const o=t*9;v6+=P[o]*(P[o+4]*P[o+8]-P[o+7]*P[o+5])-P[o+1]*(P[o+3]*P[o+8]-P[o+6]*P[o+5])+P[o+2]*(P[o+3]*P[o+7]-P[o+6]*P[o+4]);}
+  if(v6<0)for(let t=0;t<M.tri;t++){const o=t*9;for(let d=0;d<3;d++){const s=P[o+3+d];P[o+3+d]=P[o+6+d];P[o+6+d]=s;}}
+  return M;
+}
+const CFG={mats:['pla'],layer:.2,infill:20};let S=null,FILE=null;
+const LAY=[.12,.16,.2,.28],rep=$('#report');
+function chips(){
+  $('#matChips').innerHTML=Object.keys(MAT).map(k=>`<button class="chip${CFG.mats.includes(k)?' on':''}" data-m="${k}" style="--sw:${MAT[k].c}" aria-pressed="${CFG.mats.includes(k)}"><i></i>${MAT[k].n}</button>`).join('');
+  $('#layChips').innerHTML=LAY.map(l=>`<button class="chip${CFG.layer===l?' on':''}" data-l="${l}" aria-pressed="${CFG.layer===l}">${l.toFixed(2)} mm</button>`).join('');
+}
+$('#matChips').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m,i=CFG.mats.indexOf(k);
+  if(i<0)CFG.mats.unshift(k);else if(CFG.mats.length>1)CFG.mats.splice(i,1);chips();tint();report();};
+$('#layChips').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;CFG.layer=+b.dataset.l;chips();report();};
+$('#mAll').onclick=()=>{CFG.mats=[CFG.mats[0],...Object.keys(MAT).filter(k=>k!==CFG.mats[0])];chips();report();};
+$('#mOne').onclick=()=>{CFG.mats=[CFG.mats[0]];chips();report();};
+const inf=$('#infill');inf.oninput=()=>{CFG.infill=+inf.value;$('#infV').textContent=inf.value+'%';inf.style.setProperty('--v',((inf.value-10)/90*100)+'%');report();};
+inf.style.setProperty('--v','11%');
+function tint(){window.FZV&&window.FZV.color(MAT[CFG.mats[0]].c);}
+const fmtT=h=>h<1?Math.max(1,Math.round(h*60))+' min':Math.floor(h)+' h '+String(Math.round(h%1*60)).padStart(2,'0')+' min';
+const money=v=>'₹ '+Math.round(v).toLocaleString('en-IN');
+const VD=[["Prints clean","Nothing to change before it goes on the bed."],["Prints — we handle it","A few things we sort out in prep. Nothing needed from you."],["Needs a decision","Something here needs your call before we print."]];
+/* the analysed part, written out as a WhatsApp message */
+function priceLink(f,sz){
+  const m=['Hi FONOIDZ, please check the price for this part.','','File: '+(FILE?FILE.name:'my part'),'Size: '+sz.join(' × ')+' mm','Volume: '+(S.vol/1000).toFixed(1)+' cm³',
+    'Material: '+CFG.mats.map(k=>MAT[k].n).join(' / '),'Layer: '+CFG.layer.toFixed(2)+' mm, infill: '+CFG.infill+'%','Estimate on the website: '+money(f.cost)].concat(FILE&&FILE.file?['','I am sending the STL file in this chat.']:[]);
+  return 'https://wa.me/918150982619?text='+encodeURIComponent(m.join('\n'));}
+function report(anim){
+  if(!S){rep.innerHTML=`<div class="card idle rv in"><div class="cHead"><h3>What comes back</h3></div><ul>
+    <li><b>Size</b><span>Bounding box in millimetres, as modelled</span></li><li><b>Volume</b><span>Solid volume, and the average wall it implies</span></li>
+    <li><b>Overhangs</b><span>How much surface leans past 45°</span></li><li><b>Mesh</b><span>Watertight, or the number of open edges</span></li>
+    <li><b>Output</b><span>Weight, layer count, print time, indicative cost</span></li></ul><p class="note">Read on this machine, in this tab. The file is never sent anywhere.</p></div>`;return;}
+  const R=CFG.mats.map(k=>[k,feas(S,k,CFG)]),lv=Math.max(...R.map(x=>x[1].lv)),f=R[0][1],sz=S.size.map(v=>v.toFixed(1));
+  rep.innerHTML=`<div class="card${anim?' repIn':''}">
+    <div class="verdict l${lv}"><span class="vd"></span><div><b>${VD[lv][0]}</b><span>${VD[lv][1]}</span></div></div>
+    <dl class="specs">
+      <div><dt>Size (mm)</dt><dd>${sz.join(' × ')}</dd></div><div><dt>Volume</dt><dd>${(S.vol/1000).toFixed(1)} cm³</dd></div>
+      <div><dt>Average wall</dt><dd>${S.wall.toFixed(2)} mm</dd></div><div><dt>Overhang</dt><dd>${Math.round(S.overPct)}%</dd></div>
+      <div><dt>Mesh</dt><dd>${S.manifold===null?'Not checked':S.manifold?'Watertight':S.open+' open edges'}</dd></div><div><dt>Layers</dt><dd>${f.layers.toLocaleString()}</dd></div>
+    </dl>
+    <table class="out"><thead><tr><th>Material</th><th>Weight</th><th>Time</th><th>Est. cost</th></tr></thead><tbody>
+      ${R.map(([k,x])=>`<tr><td><i style="--sw:${MAT[k].c}"></i>${MAT[k].n}</td><td>${Math.round(x.gram)} g</td><td>${fmtT(x.hrs)}</td><td>${money(x.cost)}</td></tr>`).join('')}
+    </tbody></table>
+    <ul class="issues">${f.is.map(x=>`<li class="l${x[0]}">${esc(x[1])}</li>`).join('')}</ul>
+    <div class="acts" style="margin-top:18px"><a class="btn" id="ckPrice" href="${priceLink(f,sz)}" target="_blank" rel="noopener">Check price ${AR}</a></div></div>`;
+  $('#dFit').textContent=f.fitsFlat?'Fits the bed as is':f.fitsRot?'Fits once rotated':'Bigger than the bed';
+}
+function load(M,name,bytes,file){
+  S=analyse(M);FILE={name,bytes,file};
+  $('#dEmpty').style.display='none';$('#dBar').style.display='flex';
+  $('#dName').innerHTML=`<b>${esc(name)}</b> · ${bytes>1048576?(bytes/1048576).toFixed(1)+' MB':Math.max(1,Math.round(bytes/1024))+' KB'} · ${M.tri.toLocaleString()} triangles`;
+  report(true);const f=feas(S,CFG.mats[0],CFG);
+  const job={P:M.P,c:MAT[CFG.mats[0]].c,fits:f.fitsRot,layers:f.layers};
+  window.FZV?window.FZV.show(job):(window.FZ_PEND=job);
+  const w=$('#fWhat');if(!w.value)w.value='Quote for '+name+' ('+CFG.mats.map(k=>MAT[k].n).join(' / ')+', '+CFG.layer+' mm layers, '+CFG.infill+'% infill): ';
+}
+function fail(msg){rep.innerHTML=`<div class="card repIn"><div class="verdict l2"><span class="vd"></span><div><b>Could not read it</b><span>${esc(msg)}</span></div></div></div>`;}
+function take(file){
+  if(!file)return;if(!/\.stl$/i.test(file.name)){fail('That is not an .stl file. Export one from your CAD tool and drop it again.');return;}
+  file.arrayBuffer().then(buf=>{const M=parseSTL(buf);if(!M.tri)throw 0;load(M,file.name,file.size,file);}).catch(()=>fail('The file did not parse as a binary or ASCII STL.'));
+}
+const inp=$('#stlIn'),drop=$('#drop');
+$('#pick').onclick=()=>inp.click();$('#bSwap').onclick=()=>inp.click();inp.onchange=()=>{take(inp.files[0]);inp.value='';};
+$('#demo').onclick=()=>{const M=knot();load(M,'sample-knot.stl',84+M.tri*50);};
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
+drop.addEventListener('drop',e=>take(e.dataTransfer.files[0]));
+$('#bSpin').onclick=e=>{const on=!e.currentTarget.classList.contains('on');e.currentTarget.classList.toggle('on',on);window.FZV&&window.FZV.spin(on);};
+$('#bWire').onclick=e=>{const on=!e.currentTarget.classList.contains('on');e.currentTarget.classList.toggle('on',on);window.FZV&&window.FZV.wire(on);};
+/* ---------------- check price: the details open our chat, then the very file that was added is handed over ----------------
+   A WhatsApp link can only carry text, so the file goes through the phone's own share menu where the browser allows it. */
+const ckD=document.createElement('dialog');ckD.className='ckD';ckD.setAttribute('aria-labelledby','ckT');document.body.append(ckD);
+const canSend=f=>{try{return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[f]}));}catch(e){return false;}};
+function openCk(href){
+  const f=FILE.file,touch=matchMedia('(pointer:coarse)').matches,can=touch&&canSend(f);
+  ckD.innerHTML=`<button class="ckX" type="button" aria-label="Close">×</button><h3 id="ckT">Send your part to FONOIDZ</h3><span class="ckF">${esc(f.name)}</span>
+   <ol><li><b>1. Send the details</b><p>Opens our WhatsApp chat with the size, material and settings typed in. Press send there.</p>
+     <a class="btn" id="ckMsg" href="${esc(href)}" target="_blank" rel="noopener">Open WhatsApp</a></li>
+   <li><b>2. Send the file</b>${can?`<p>Come back here and tap below. Choose WhatsApp, then the FONOIDZ chat, which is now at the top of your list.</p><button class="btn" id="ckFile" type="button">Send this file</button>`
+     :`<p>${touch?'In the same chat, tap the paperclip, choose Document and pick this file.':'Drag this file from your computer into the same chat, or use the attach button there.'}</p>`}</li></ol>`;
+  ckD.querySelector('.ckX').onclick=()=>ckD.close();
+  ckD.querySelector('#ckMsg').onclick=e=>e.currentTarget.closest('li').classList.add('ok');
+  const b=ckD.querySelector('#ckFile');
+  if(b)b.onclick=()=>navigator.share({files:[f]}).then(()=>b.closest('li').classList.add('ok'),e=>{
+    if(e&&e.name==='AbortError')return;b.previousElementSibling.textContent='This phone would not share the file from here. In the WhatsApp chat, tap the paperclip, choose Document and pick this file.';b.remove();});
+  ckD.showModal();lenis&&lenis.stop();
+}
+ckD.addEventListener('close',()=>{lenis&&lenis.start();});
+ckD.addEventListener('click',e=>{if(e.target===ckD){const r=ckD.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)ckD.close();}});
+rep.addEventListener('click',e=>{const a=e.target.closest('#ckPrice');if(!a||!FILE||!FILE.file||!ckD.showModal)return;e.preventDefault();openCk(a.href);});
+chips();report();
+}
+</script>
+<script>
+addEventListener('DOMContentLoaded',function(){try{if(!window.THREE)return;"use strict";
+const {OrbitControls,RoomEnvironment,RoundedBoxGeometry}=THREE;
+const cv=document.getElementById('anCv'),box=document.getElementById('drop'),pr=document.getElementById('dPrint');
+let gl=null;try{gl=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});}catch(e){gl=null;}
+if(gl){
+  gl.setPixelRatio(Math.min(devicePixelRatio,2));gl.localClippingEnabled=true;
+  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,1,9000);cam.position.set(260,200,300);
+  const ctl=new OrbitControls(cam,cv);ctl.enableDamping=true;ctl.dampingFactor=.07;ctl.autoRotate=true;ctl.autoRotateSpeed=1.3;ctl.enablePan=false;ctl.enableZoom=false;if(matchMedia('(pointer:coarse)').matches){ctl.enableRotate=false;cv.style.touchAction='pan-y';}
+  cv.style.touchAction='pan-y';
+  scene.add(new THREE.HemisphereLight(0xffffff,0x15161c,1.15));
+  const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(1,1.7,1.2);scene.add(key);
+  const rim=new THREE.DirectionalLight(0xD9A93A,1.6);rim.position.set(-1.3,.5,-1);scene.add(rim);
+  const plate=new THREE.Mesh(new THREE.PlaneGeometry(256,256),new THREE.MeshBasicMaterial({color:0x0A0A0E}));plate.rotation.x=-Math.PI/2;plate.position.y=-.3;scene.add(plate);
+  const grid=new THREE.GridHelper(256,16,0x34343b,0x1f1f25);scene.add(grid);
+  const envM=new THREE.LineBasicMaterial({color:0x8e8e88,transparent:true,opacity:.18});
+  const env=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(256,300,256)),envM);env.position.y=150;scene.add(env);
+  const clip=new THREE.Plane(new THREE.Vector3(0,-1,0),1e5);
+  const mat=new THREE.MeshStandardMaterial({color:0xE2BC40,roughness:.48,metalness:.06,clippingPlanes:[clip],side:THREE.DoubleSide});
+  const sliceM=new THREE.MeshBasicMaterial({color:0xFDDD54,transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+  let mesh=null,slice=null,H=1,t0=0,printing=false,layers=1,vis=true,W=0,Hh=0;
+  new IntersectionObserver(es=>vis=es[0].isIntersecting).observe(box);
+  function show(job){
+    const P=job.P,n=P.length,pos=new Float32Array(n);let a=[1e30,1e30,1e30],b=[-1e30,-1e30,-1e30];
+    for(let i=0;i<n;i+=3){const x=P[i],y=P[i+2],z=-P[i+1];pos[i]=x;pos[i+1]=y;pos[i+2]=z;
+      if(x<a[0])a[0]=x;if(x>b[0])b[0]=x;if(y<a[1])a[1]=y;if(y>b[1])b[1]=y;if(z<a[2])a[2]=z;if(z>b[2])b[2]=z;}
+    const cx=(a[0]+b[0])/2,cz=(a[2]+b[2])/2;for(let i=0;i<n;i+=3){pos[i]-=cx;pos[i+1]-=a[1];pos[i+2]-=cz;}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.computeVertexNormals();
+    if(mesh){scene.remove(mesh);mesh.geometry.dispose();}if(slice){scene.remove(slice);slice.geometry.dispose();}
+    mesh=new THREE.Mesh(g,mat);scene.add(mesh);mat.color.set(job.c);
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];H=dy;layers=job.layers;
+    slice=new THREE.Mesh(new THREE.PlaneGeometry(dx*1.18+2,dz*1.18+2),sliceM);slice.rotation.x=-Math.PI/2;scene.add(slice);
+    envM.color.set(job.fits?0x8e8e88:0xFF5A4E);envM.opacity=job.fits?.18:.6;
+    const r=Math.max(dx,dy,dz,20),d=r*2.5;cam.position.set(d*.72,d*.5+dy*.35,d*.92);ctl.target.set(0,dy*.42,0);
+    cam.near=Math.max(.1,r/200);cam.far=r*60+2000;cam.updateProjectionMatrix();ctl.update();
+    printing=!matchMedia('(prefers-reduced-motion:reduce)').matches;t0=performance.now();clip.constant=printing?0:1e5;slice.visible=printing;
+  }
+  window.FZV={show,color:c=>mat.color.set(c),spin:on=>ctl.autoRotate=on,wire:on=>mat.wireframe=on};
+  if(window.FZ_PEND)show(window.FZ_PEND);
+  (function loop(now){
+    requestAnimationFrame(loop);if(!vis||performance.now()-(window.FZSC||0)<160)return;
+    const w=box.clientWidth,h=box.clientHeight;if(w!==W||h!==Hh){W=w;Hh=h;gl.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+    if(printing&&mesh){const t=Math.min(1,(now-t0)/2400),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+      clip.constant=H*e+.02;slice.position.y=H*e;pr.classList.add('on');pr.textContent='Printing layer '+Math.round(e*layers)+' / '+layers;
+      if(t>=1){printing=false;clip.constant=1e5;slice.visible=false;setTimeout(()=>pr.classList.remove('on'),500);}}
+    ctl.update();gl.render(scene,cam);
+  })(performance.now());
+}
+}catch(e){console.warn('3D view skipped:',e);}});
+</script>
+</body>
+</html>
