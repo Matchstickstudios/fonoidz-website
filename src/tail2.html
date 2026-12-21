@@ -131,11 +131,18 @@ $('#bWire').onclick=e=>{const on=!e.currentTarget.classList.contains('on');e.cur
    A WhatsApp link can only carry text, so the file goes through the phone's own share menu where the browser allows it. */
 const ckD=document.createElement('dialog');ckD.className='ckD';ckD.setAttribute('aria-labelledby','ckT');document.body.append(ckD);
 const canSend=f=>{try{return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[f]}));}catch(e){return false;}};
+/* Chrome on Android only shares a fixed list of file types (photos, PDF, text...), not .stl, .obj, .3mf or .step.
+   There the file is wrapped as "name.stl.txt" with its bytes unchanged, which WhatsApp accepts as a document. */
+const asTxt=f=>new File([f],f.name+'.txt',{type:'text/plain',lastModified:f.lastModified});
 function openCk(href,f,title){
-  const touch=matchMedia('(pointer:coarse)').matches,big=f.size>MAX_SEND,can=!big&&canSend(f),
+  const touch=matchMedia('(pointer:coarse)').matches,big=f.size>MAX_SEND;
+  let sf=f;if(!big&&!canSend(f)){const t=asTxt(f);if(canSend(t))sf=t;}
+  const can=!big&&canSend(sf),wrapped=can&&sf!==f;
+  if(wrapped)href+=encodeURIComponent('\n(On my phone the file arrives as '+sf.name+'. Remove the .txt ending to open it.)');
+  const
     manual=touch?'In the same chat, tap the paperclip, choose Document and pick this file.':'Drag this file from your computer into the same chat, or use the attach button there.';
   const step2=big?`<p>This file is ${fmtB(f.size)}. Files over 10 MB can’t be sent from our website. If you’d like to send it, attach it yourself in the WhatsApp chat. ${manual}</p>`
-    :can?`<p>Come back here and tap below. Choose WhatsApp, then the FONOIDZ chat, which is now at the top of your list.</p><button class="btn" id="ckFile" type="button">Send this file</button><p class="ckAlt">WhatsApp not in the list? ${manual}</p>`
+    :can?`<p>Come back here and tap below. Choose WhatsApp, then the FONOIDZ chat, which is now at the top of your list.</p><button class="btn" id="ckFile" type="button">Send this file</button>${wrapped?`<p class="ckAlt">This phone only shares some file types, so your file goes as <b style="display:inline;font-size:inherit">${esc(sf.name)}</b>. Nothing in it changes, and we open it as normal.</p>`:''}<p class="ckAlt">WhatsApp not in the list? ${manual}</p>`
     :`<p>This browser can’t hand the file to WhatsApp. ${manual}</p>`;
   ckD.innerHTML=`<button class="ckX" type="button" aria-label="Close">×</button><h3 id="ckT">${esc(title||'Send your part to FONOIDZ')}</h3><span class="ckF">${esc(f.name)} · ${fmtB(f.size)}</span>
    <ol><li><b>1. Send the details</b><p>Opens our WhatsApp chat with your details typed in. Press send there.</p>
@@ -144,8 +151,8 @@ function openCk(href,f,title){
   ckD.querySelector('.ckX').onclick=()=>ckD.close();
   ckD.querySelector('#ckMsg').onclick=e=>e.currentTarget.closest('li').classList.add('ok');
   const b=ckD.querySelector('#ckFile');
-  if(b)b.onclick=()=>navigator.share({files:[f]}).then(()=>b.closest('li').classList.add('ok'),e=>{
-    if(e&&e.name==='AbortError')return;const li=b.closest('li');li.querySelector('.ckAlt')?.remove();b.previousElementSibling.textContent='This device would not share the file from here. '+manual;b.remove();});
+  if(b)b.onclick=()=>navigator.share({files:[sf]}).then(()=>b.closest('li').classList.add('ok'),e=>{
+    if(e&&e.name==='AbortError')return;const li=b.closest('li');li.querySelectorAll('.ckAlt').forEach(x=>x.remove());b.previousElementSibling.textContent='This device would not share the file from here. '+manual;b.remove();});
   ckD.showModal();lenis&&lenis.stop();
 }
 ckD.addEventListener('close',()=>{lenis&&lenis.start();});
